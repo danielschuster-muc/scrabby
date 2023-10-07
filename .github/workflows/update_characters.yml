@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: bundle install
 
-      - name: Run scraper task
+      - name: Run scrape characters task
         run: bundle exec rake scrabby:characters
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
