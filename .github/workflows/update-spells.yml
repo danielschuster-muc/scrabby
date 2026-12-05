@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "30 6 1 * *" # run every 1st day of the month at 6:30 UTC (after potions, ~5 min)
   workflow_dispatch:
+permissions:
+  contents: write # push the update branch and merge it
+  pull-requests: write # open, comment on and merge the update pull request
 jobs:
   scrape:
     runs-on: ubuntu-latest
@@ -25,7 +28,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check data changes
+        id: check
+        run: bundle exec rake "scrabby:check_data[spells]"
+
       - name: Create pull request
+        id: cpr
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -33,6 +41,8 @@ jobs:
           title: Update spells
           body: |
             This is an automated pull request to update the `spells` data.
+
+            ${{ steps.check.outputs.summary }}
           branch: scrabby/update-spells
           branch-suffix: timestamp
           base: main
@@ -41,3 +51,19 @@ jobs:
           labels: spells, scrabby-bot
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Merge automatically only when the data check found nothing suspicious; otherwise leave the PR open
+      - name: Merge pull request
+        if: steps.check.outputs.safe == 'true' && steps.cpr.outputs.pull-request-number != ''
+        run: gh pr merge "${{ steps.cpr.outputs.pull-request-number }}" --merge --delete-branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+
+      - name: Request review
+        if: steps.check.outputs.safe != 'true' && steps.cpr.outputs.pull-request-number != ''
+        run: gh pr comment "${{ steps.cpr.outputs.pull-request-number }}" --body "Not merged automatically, please review. $SUMMARY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SUMMARY: ${{ steps.check.outputs.summary }}

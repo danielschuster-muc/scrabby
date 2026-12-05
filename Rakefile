@@ -2,10 +2,12 @@
 
 require 'csv'
 require 'nokogiri'
+require 'English'
 
 require './scrapers/character_scraper'
 require './scrapers/potion_scraper'
 require './scrapers/spell_scraper'
+require './scrapers/data_check'
 
 base_url = 'https://harrypotter.fandom.com'
 
@@ -76,6 +78,19 @@ namespace :scrabby do
       csv << spells.first.keys
       spells.each { |spell| csv << spell.values }
     end
+  end
+
+  desc 'Check a scraped CSV against the committed version and report whether it is safe to auto-merge'
+  task :check_data, [:name] do |_, args|
+    name = args.fetch(:name)
+    old_csv = `git show HEAD:data/#{name}.csv`
+    abort "Could not read committed data/#{name}.csv" unless $CHILD_STATUS.success?
+
+    check = DataCheck.new(old_csv, File.read("data/#{name}.csv"))
+    puts check.summary
+
+    File.write(ENV['GITHUB_OUTPUT'], "safe=#{check.safe?}\nsummary=#{check.summary}\n", mode: 'a') if ENV['GITHUB_OUTPUT']
+    File.write(ENV['GITHUB_STEP_SUMMARY'], "#{check.summary}\n", mode: 'a') if ENV['GITHUB_STEP_SUMMARY']
   end
 end
 
