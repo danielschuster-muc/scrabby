@@ -7,7 +7,7 @@ It powers the [Potter DB](https://github.com/danielschuster-muc/potter-db) by ke
 
 Scrabby performs the following spellbinding tasks:
 
-1. Data scraping: Scrabby collects data from the Harry Potter Wiki using [Nokogiri](https://nokogiri.org/). It focuses on characters, potions, and spells.
+1. Data scraping: Scrabby collects data from the Harry Potter Wiki using [Nokogiri](https://nokogiri.org/). It focuses on characters, potions, and spells. Pages are fetched through the wiki's [MediaWiki API](https://harrypotter.fandom.com/api.php) with a descriptive User-Agent, at most one request per second, and with automatic retries/backoff when the wiki throttles requests. A full character run therefore takes about 1.5 hours.
 2. Data transformation: Scrabby then organizes the data into a clean and easy-to-use format, using [CSV](https://en.wikipedia.org/wiki/Comma-separated_values), so it's ready to use right away.
 3. Data storage: Scrabby saves the transformed into separate CSV files in the `data/` folder, making it easy to analyze or use in other projects.
 
@@ -24,10 +24,10 @@ git clone https://github.com/danielschuster-muc/scrabby.git && cd scrabby
 
 ### 2. Install ruby
 
-Ensure you have Ruby `3.4.5` installed on your system.
+Ensure you have Ruby `4.0.10` installed on your system.
 
 ```bash
-rbenv install 3.4.5
+rbenv install 4.0.10
 ```
 
 ### 3. Install dependencies
@@ -49,6 +49,8 @@ bundle exec rake scrabby:spells
 ### 5. Output
 
 The fresh scraped data will be saved to `data/*.csv`.
+
+The request interval and number of retry attempts can be tuned with the `SCRABBY_REQUEST_INTERVAL` (seconds, default `1.0`) and `SCRABBY_MAX_ATTEMPTS` (default `6`) environment variables. If the wiki stays unreachable, a run aborts without overwriting the existing data.
 
 ## License
 
