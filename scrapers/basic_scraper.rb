@@ -2,20 +2,16 @@
 
 require 'csv'
 require 'nokogiri'
-require 'open-uri'
 require 'cgi'
 require 'active_support/core_ext/string/inflections'
+require_relative 'wiki_client'
 
 # scrapers/basic_scraper.rb
 class BasicScraper
+  # Fetched through the wiki API (see WikiClient); raises if the wiki stays unreachable, so a run
+  # never writes partial data.
   def self.doc(url)
-    begin
-      file = URI.parse(url).open.read
-      Nokogiri::HTML(file)
-    rescue SocketError => e
-      puts "Failed to fetch URL: #{url} - #{e.message}"
-      nil
-    end
+    Nokogiri::HTML(WikiClient.page_html(url))
   end
 
   def self.data_by_data_tag(element)

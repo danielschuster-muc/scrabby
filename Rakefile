@@ -2,7 +2,6 @@
 
 require 'csv'
 require 'nokogiri'
-require 'open-uri'
 
 require './scrapers/character_scraper'
 require './scrapers/potion_scraper'
@@ -16,15 +15,18 @@ namespace :scrabby do
     puts 'Start scraping characters...'
 
     character_links = []
-    genders = %w[Females Males Individuals_of_unknown_or_undetermined_gender]
+    genders = %w[Females Males Individuals_of_unknown_gender Individuals_of_unknown_or_undetermined_gender]
     genders.each do |gender|
-      scrape_character_links("#{base_url}/wiki/Category:#{gender}", base_url, character_links)
+      scrape_character_links(gender, character_links)
     end
 
     characters = []
     character_links.sort!.each do |url|
       characters << CharacterScraper.scrape_page(url, characters)
     end
+
+    characters.compact!
+    abort 'No characters scraped, keeping existing data/characters.csv' if characters.empty?
 
     CSV.open('data/characters.csv', 'w') do |csv|
       csv << characters.first.keys
@@ -46,6 +48,9 @@ namespace :scrabby do
       potions << PotionScraper.scrape_page(url, potions)
     end
 
+    potions.compact!
+    abort 'No potions scraped, keeping existing data/potions.csv' if potions.empty?
+
     CSV.open('data/potions.csv', 'w') do |csv|
       csv << potions.first.keys
       potions.each { |potion| csv << potion.values }
@@ -64,29 +69,24 @@ namespace :scrabby do
       spells << SpellScraper.scrape_page(url, spells)
     end
 
+    spells.compact!
+    abort 'No spells scraped, keeping existing data/spells.csv' if spells.empty?
+
     CSV.open('data/spells.csv', 'w') do |csv|
       csv << spells.first.keys
-      spells.compact.each { |spell| csv << spell.values }
+      spells.each { |spell| csv << spell.values }
     end
   end
 end
 
-def scrape_character_links(url, base_url, links)
-  file = URI.parse(url).open.read
-  doc = Nokogiri::HTML(file)
-
-  doc.search('.category-page__member-link').each do |element|
-    character_link = base_url + element.attribute('href').value
+def scrape_character_links(category, links)
+  WikiClient.category_member_urls(category).each do |character_link|
     links << character_link unless links.include?(character_link)
   end
-
-  next_page = doc.search('.category-page__pagination-next').first
-  scrape_character_links(next_page.attribute('href').value, base_url, links) if next_page
 end
 
 def scrape_potion_links(base_url, links)
-  file = URI.parse("#{base_url}/wiki/List_of_potions").open.read
-  doc = Nokogiri::HTML(file)
+  doc = Nokogiri::HTML(WikiClient.page_html("#{base_url}/wiki/List_of_potions"))
 
   doc.search('div.wds-tab__content > ul > li > a').each do |element|
     potion_link = CGI.unescape(base_url + element.attribute('href').value)
@@ -100,8 +100,7 @@ def scrape_potion_links(base_url, links)
 end
 
 def scrape_spell_links(base_url, links)
-  file = URI.parse("#{base_url}/wiki/List_of_spells").open.read
-  doc = Nokogiri::HTML(file)
+  doc = Nokogiri::HTML(WikiClient.page_html("#{base_url}/wiki/List_of_spells"))
 
   doc.search('.wds-tab__content > h3 > span a').each do |element|
     spell_link = base_url + element.attribute('href').value
