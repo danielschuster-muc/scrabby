@@ -11,6 +11,9 @@ require './scrapers/data_check'
 
 base_url = 'https://harrypotter.fandom.com'
 
+# Write progress immediately; without this, output in CI is buffered and only shows up at the end
+$stdout.sync = true
+
 namespace :scrabby do
   desc 'Scrape characters from the Harry Potter Wiki'
   task :characters do
