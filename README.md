@@ -14,6 +14,8 @@ Scrabby performs the following spellbinding tasks:
 ## Setup
 
 You usually don’t need to do anything. Scrabby automatically scrapes and updates the data once a month using [GitHub Actions](.github/workflows).
+Each workflow opens a pull request with the new data and merges it automatically if the change looks like normal wiki edits: the CSV header is unchanged, there are no duplicate slugs, at most 5% of rows were removed and at most 25% added, and existing rows did not lose more than 5% of their filled fields.
+Otherwise the pull request stays open with a comment explaining why it needs a review. You can run the same check locally with `bundle exec rake "scrabby:check_data[characters]"` after scraping.
 But if you want to run the scrapers yourself, just follow these simple steps:
 
 ### 1. Clone the repository
